@@ -5,10 +5,107 @@ submódulos: `backend/` es [Chit-Go-Backend](https://github.com/AlanWeishein/Chi
 [Chit-Go-Frontend](https://github.com/AlanWeishein/Chit-Go-Frontend). Solo el front sale a la compu, en el puerto
 80. MySQL y el back quedan adentro de la red del compose.
 
+## En cinco pasos
+
+Con Docker Desktop abierto y git instalado (ver [Qué hace falta](#qué-hace-falta)), en PowerShell:
+
+1. Clonar con los submódulos ([Clonar](#clonar)):
+
+   ```powershell
+   git clone --recurse-submodules https://github.com/EzeCasado/Chit-Go.git
+   cd Chit-Go
+   ```
+
+2. Copiar el `.env` ([Configurar](#configurar)):
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+3. Generar una clave y pegarla en `JWT_CLAVE`, en el `.env` ([Configurar](#configurar), paso 2):
+
+   ```powershell
+   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+   ```
+
+4. Levantar, y esperar a que `docker compose logs -f back` muestre `Started ChitGoApplication`
+   ([Levantar](#levantar)):
+
+   ```powershell
+   docker compose up --build -d
+   ```
+
+5. Entrar a `http://localhost/admin/login` con `admin@laesquina.test` y `Chitgo2026!` ([Entrar](#entrar)).
+
 ## Qué hace falta
 
-- **Docker Desktop**, abierto. Si no está corriendo, `docker compose` da error al conectarse.
-- **git**.
+Docker Desktop, abierto, y git. Los pasos son los de Windows, que es donde se probó.
+
+### Docker Desktop
+
+Se baja de la [página de instalación para Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+de la documentación de Docker, con el botón "Docker Desktop for Windows - x86_64". Ahí están los requisitos
+completos. Los principales:
+
+- Windows 10 22H2 o Windows 11 23H2 o más nuevo, de 64 bits.
+- 8 GB de RAM.
+- La virtualización prendida en el BIOS/UEFI.
+
+En Windows, Docker Desktop corre sobre **WSL 2**, en la versión 2.1.5 o más nueva. Para ver cuál hay:
+
+```powershell
+wsl --version
+```
+
+Si no muestra la versión, o es más vieja, en una PowerShell abierta como administrador:
+
+```powershell
+wsl --install
+```
+
+Si WSL ya estaba, es `wsl --update`. Puede pedir reiniciar la compu.
+
+La instalación:
+
+1. Correr `Docker Desktop Installer.exe`. Pregunta si se instala para el usuario o para todos: para el usuario,
+   la que viene marcada, no pide permisos de administrador.
+2. En la página de configuración, dejar WSL 2.
+3. Al terminar, Docker Desktop no arranca solo: se abre desde el menú Inicio. La primera vez pide aceptar los
+   términos de uso, y sin aceptarlos no arranca. Para uso personal y educativo es gratis.
+
+Tiene que estar abierto cada vez que se usa Chit&Go.
+
+**Espacio en disco:** las tres imágenes ocupan unos 1,7 GB (MySQL 1,1 GB, el back 580 MB y el front 22 MB), y
+la base con la demo cargada, unos 220 MB. Para armar las imágenes, Docker baja además las de Maven y Node, que no
+se midieron.
+
+### git
+
+Se baja de [git-scm.com](https://git-scm.com/install/windows). Con las opciones que trae el instalador alcanza.
+Viene con Git Bash, que tiene `openssl` (ver [Configurar](#configurar)).
+
+### Comprobar que están
+
+En una PowerShell nueva (una que ya estaba abierta antes de instalar no ve los programas nuevos):
+
+```powershell
+docker --version
+docker compose version
+git --version
+```
+
+Cada uno responde con su versión: `Docker version ...`, `Docker Compose version ...` y `git version ...`. En la
+compu donde se probó, 29.7.2, v5.5.1 y 2.55.0. Si dice que el término no se reconoce, ese programa no está
+instalado.
+
+Para saber si el motor de Docker está corriendo, que es lo que necesita el `up`:
+
+```powershell
+docker ps
+```
+
+Con el motor andando muestra una tabla, aunque esté vacía. Si da error, ver
+[Docker Desktop no está abierto](#docker-desktop-no-está-abierto).
 
 ## Clonar
 
@@ -17,12 +114,8 @@ git clone --recurse-submodules https://github.com/EzeCasado/Chit-Go.git
 cd Chit-Go
 ```
 
-Sin `--recurse-submodules`, `backend/` y `frontend/` quedan vacías y el compose no arranca. Si ya se clonó así,
-se bajan con:
-
-```
-git submodule update --init
-```
+Sin `--recurse-submodules`, `backend/` y `frontend/` quedan vacías: ver
+[Problemas comunes](#backend-y-frontend-vacías).
 
 ## Configurar
 
@@ -34,14 +127,22 @@ git submodule update --init
 
    En bash: `cp .env.example .env`.
 
-2. Generar una `JWT_CLAVE` nueva y pegarla en el `.env`, en lugar de la que viene:
+2. Generar una `JWT_CLAVE` nueva y pegarla en el `.env`, en lugar de la que viene. En PowerShell (anda en
+   Windows PowerShell 5.1 y en PowerShell 7):
+
+   ```powershell
+   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+   ```
+
+   O con `openssl`, que viene con Git (si PowerShell no lo encuentra, desde Git Bash):
 
    ```
    openssl rand -base64 32
    ```
 
+   Los dos dan 44 caracteres que terminan en `=`. Van después de `JWT_CLAVE=`, sin comillas ni espacios.
+
    **Ojo:** la del ejemplo está publicada en el repo, y con ella cualquiera puede armar una sesión válida.
-   Si PowerShell no encuentra `openssl`, viene con Git: correrlo desde Git Bash.
 
 3. Elegir el modo, en `SPRING_PROFILES_ACTIVE`:
 
@@ -62,9 +163,9 @@ git submodule update --init
      Con `demo` quedan vacías.
 
    **El modo se elige antes del primer `up` y no se cambia sobre la misma base.** La semilla corre una sola
-   vez, sobre la base vacía: con `demo` sobre una base que ya tiene locales, el back no arranca y dice "Esta
-   base ya tiene datos: sacá el perfil demo". Para pasar de un modo al otro, `docker compose down -v` (borra
-   la base) y `up` de nuevo.
+   vez, sobre la base vacía: con `demo` sobre una base que ya tiene locales, el back no arranca (ver
+   ["Esta base ya tiene datos"](#esta-base-ya-tiene-datos)). Para pasar de un modo al otro,
+   `docker compose down -v` (borra la base) y `up` de nuevo.
 
 Las demás variables del `.env` tienen su explicación al lado. Para una prueba no hace falta cambiar ninguna.
 
@@ -77,7 +178,8 @@ docker compose up --build -d
 - La primera vez tarda unos minutos, porque arma las imágenes del back y del front. Las siguientes, no.
 - El back arranca recién cuando MySQL está listo. Con la base vacía, Flyway crea las tablas al arrancar y, con
   `demo`, carga la semilla. Esa carga corre una sola vez: con los próximos `up`, los datos son los que quedaron.
-- **Hasta que el back termina de arrancar, el front da 502 en todo lo que va a `/api`.** Para saber cuándo está:
+- **Hay que esperar a que arranque el back.** Hasta entonces, todo lo que va a `/api` falla (ver
+  [El front da 502](#el-front-da-502)). Para saber cuándo está:
 
   ```
   docker compose logs -f back
@@ -106,7 +208,7 @@ docker compose up --build -d
 Cuatro locales con 20 mesas cada uno. **Ninguna cuenta queda abierta**: todas las mesas arrancan libres. La
 Esquina, La Pala y La Colina tienen cuentas cerradas y pedidos de los 30 días anteriores a la carga, para que
 los reportes y la auditoría tengan qué mostrar; hoy arranca vacío. El detalle está en "Datos de la demo" del
-[README del back](backend/README.md).
+[README del back](https://github.com/AlanWeishein/Chit-Go-Backend/blob/develop/README.md#datos-de-la-demo).
 
 Contraseña de todos los que entran con contraseña: `Chitgo2026!`. Nadie tiene que cambiarla al entrar. Los PIN
 de La Pala y La Colina son el local (3 La Pala, 4 La Colina), el rol (1 Mozo, 2 Caja, 3 Cocina) y el número
@@ -313,6 +415,39 @@ Login de Caja: `http://localhost/staff/4eeea779-7b24-4857-909f-55f3f889efc8/caja
   En la línea `Login del personal: http://localhost/staff/...`.
 - Si el local ya existe (por ejemplo, después de un `down` y `up`), no se crea otro, y el log lo dice.
 
+## La API (Swagger)
+
+Con `demo`, el modo que viene, Swagger está en `http://localhost/api/swagger-ui.html`, con los endpoints del back
+en 13 grupos por rol y pantalla. El JSON está en `http://localhost/api/docs`. Sin semilla (sin perfil) está
+apagado y esas rutas dan 404.
+
+Para usar el "Try it out":
+
+1. `GET /api/v1/ping`, en el grupo "Ping". Deja la cookie `XSRF-TOKEN`, y Swagger la manda sola en los pedidos
+   que siguen.
+2. `POST /api/v1/auth/admin/login`, en "Autenticación", con
+   `{"email": "admin@laesquina.test", "password": "Chitgo2026!"}`. La cookie de sesión queda en el navegador.
+3. Con eso, el resto. Los permisos son los del rol que entró: un endpoint de otro rol da 403.
+
+El login de Swagger usa la misma cookie que la app: si en ese navegador había alguien adentro, queda afuera (ver
+"Una sesión por navegador", en [Entrar](#entrar)). El WebSocket no está en Swagger. El detalle está en "La API
+(Swagger)" del [README del back](https://github.com/AlanWeishein/Chit-Go-Backend/blob/develop/README.md#la-api-swagger).
+
+## Dónde está cada cosa
+
+**`backend/`**, el back: Spring Boot 4.0.8 con Java 21. El código está en `backend/src/main/java/com/chitgo/`,
+dividido en seis módulos (`compartido`, `usuarios`, `menu`, `pedidos`, `reportes` y `auditoria`), y cada módulo en
+capas: `dominio` (con sus `puertos`), `aplicacion` e `infraestructura` (`web`, `persistencia` y `websocket`). Las
+migraciones y las semillas están en `backend/src/main/resources/db/`. Qué tiene cada módulo, cómo se hablan y un
+pedido de punta a punta (Caja aprueba un pedido) están en "Estructura" del
+[README del back](https://github.com/AlanWeishein/Chit-Go-Backend/blob/develop/README.md#estructura).
+
+**`frontend/`**, el front: React 19 con Vite y TypeScript. El código está en `frontend/src/`, con una carpeta por
+rol en `roles/` (cliente, acceso, mozo, caja, cocina, admin y salón) y lo compartido en `compartido/` (las
+llamadas al back en `api/`, la sesión y el WebSocket). Las rutas están en `src/App.tsx`. Cada carpeta, cómo se
+arma un rol y la cola de Cocina de punta a punta están en "Estructura" del
+[README del front](https://github.com/AlanWeishein/Chit-Go-Frontend/blob/develop/README.md#estructura).
+
 ## Otro local
 
 En cualquiera de los dos modos, un local más con su Gerente/Dueño se crea con el script del back, adentro de
@@ -335,7 +470,8 @@ Se destraba con:
 docker compose run --rm -e SPRING_PROFILES_ACTIVE=script back desbloquear-gerente --email=dueno@laplaza.test
 ```
 
-El detalle de los dos comandos está en "Alta de un local" del [README del back](backend/README.md).
+El detalle de los dos comandos está en "Alta de un local" del
+[README del back](https://github.com/AlanWeishein/Chit-Go-Backend/blob/develop/README.md#alta-de-un-local).
 
 ## Bajar y borrar
 
@@ -354,15 +490,66 @@ docker compose down -v
 Borra también la base y las fotos de los platos. El próximo `up` arranca con la base vacía y, con `demo`, vuelve
 a cargar la semilla.
 
-## Si el puerto 80 está ocupado
+## Problemas comunes
+
+### Docker Desktop no está abierto
+
+Cualquier comando de `docker` da un error que empieza así:
+
+```
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running
+```
+
+Abrir Docker Desktop desde el menú Inicio y esperar a que arranque el motor: cuando `docker ps` muestra una
+tabla, ya se puede seguir.
+
+### `backend/` y `frontend/` vacías
+
+Sin `--recurse-submodules`, el `git clone` deja `backend/` y `frontend/` vacías, y el `up` falla con:
+
+```
+failed to solve: failed to read dockerfile: open Dockerfile: no such file or directory
+```
+
+Se bajan con:
+
+```
+git submodule update --init
+```
+
+Después, `docker compose up --build -d` de nuevo.
+
+### El front da 502
+
+Hasta que el back termina de arrancar, el front da 502 en todo lo que va a `/api`: el login, la carta, Swagger.
+Es normal: hay que esperar a que `docker compose logs -f back` muestre `Started ChitGoApplication`. Con la base
+vacía, antes Flyway crea las tablas y, con `demo`, carga la semilla.
+
+### "Esta base ya tiene datos"
+
+Si el log del back (`docker compose logs back`) dice `Esta base ya tiene datos: sacá el perfil demo`, se levantó
+con `demo` sobre una base que ya tiene locales: la de un `up` anterior sin semilla, o la de otro clon de este repo
+en la misma compu, porque los dos comparten la base. El back no arranca y el front da 502. La semilla corre solo
+sobre la base vacía (ver [Configurar](#configurar)). Para empezar de cero con la demo:
+
+```
+docker compose down -v
+docker compose up -d
+```
+
+`down -v` borra la base y las fotos de los platos.
+
+### Si el puerto 80 está ocupado
 
 Si el `up` dice que el puerto 80 ya está en uso, cambiar `FRONT_PUERTO` en el `.env`, por ejemplo
 `FRONT_PUERTO=8088`, y `URL_FRONT=http://localhost:8088`, volver a correr `docker compose up -d` y entrar a
 `http://localhost:8088`. En las URL de este README, cambia `localhost` por `localhost:8088`.
 
-**No usar el 5173**, que es el del front de desarrollo (`npm run dev`). Con el Vite prendido, el `up` no da error
-(Docker escucha en IPv4 y Vite en IPv6), pero `http://localhost:5173` va al Vite y no al compose, y el login da
-500.
+### El 5173 del front de desarrollo
+
+**No usar el 5173** en `FRONT_PUERTO`, que es el del front de desarrollo (`npm run dev`). Con el Vite prendido,
+el `up` no da error (Docker escucha en IPv4 y Vite en IPv6), pero `http://localhost:5173` va al Vite y no al
+compose, y el login da 500.
 
 ## Para el grupo
 
@@ -382,5 +569,7 @@ git submodule set-branch --branch main frontend
 git submodule update --remote
 git commit -am "Back y front en main"
 ```
+
+Ese día, cambiar también `develop` por `main` en los links a los README del back y del front de este README.
 
 Después de actualizar, `docker compose up --build -d` arma las imágenes con el código nuevo.
