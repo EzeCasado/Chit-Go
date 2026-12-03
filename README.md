@@ -75,9 +75,9 @@ La instalación:
 
 Tiene que estar abierto cada vez que se usa Chit&Go.
 
-**Espacio en disco:** las tres imágenes ocupan unos 1,7 GB (MySQL 1,1 GB, el back 580 MB y el front 22 MB), y
-la base con la demo cargada, unos 220 MB. Para armar las imágenes, Docker baja además las de Maven y Node, que no
-se midieron.
+**Espacio y memoria:** las tres imágenes ocupan unos 1,7 GB (MySQL 1,1 GB, el back 580 MB y el front 22 MB), y
+la base con la demo recién cargada, unos 235 MB. Para armar las imágenes, Docker baja además las de Maven y Node,
+que no se midieron. Levantado, Chit&Go usa cerca de 1,5 GB de RAM: el back 1 GB y MySQL 460 MB.
 
 ### git
 
